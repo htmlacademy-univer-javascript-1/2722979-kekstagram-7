@@ -44,6 +44,8 @@ const showMessage = (template) => {
   document.addEventListener('click', onMessageClick);
 };
 
+const isMessageShown = () => Boolean(activeMessage);
+
 const showSuccess = () => showMessage(successTemplate);
 const showError = () => showMessage(errorTemplate);
 
@@ -56,4 +58,4 @@ const showLoadError = () => {
   picturesContainer.prepend(block);
 };
 
-export { showSuccess, showError, showLoadError };
+export { showSuccess, showError, showLoadError, isMessageShown };

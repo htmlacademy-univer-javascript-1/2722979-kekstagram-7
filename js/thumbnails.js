@@ -31,4 +31,8 @@ const renderThumbnails = (photos, onThumbnailClick) => {
   picturesContainer.append(fragment);
 };
 
-export { renderThumbnails };
+const clearThumbnails = () => {
+  picturesContainer.querySelectorAll('.picture').forEach((thumbnail) => thumbnail.remove());
+};
+
+export { renderThumbnails, clearThumbnails };

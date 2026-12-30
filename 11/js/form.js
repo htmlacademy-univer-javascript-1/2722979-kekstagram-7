@@ -1,9 +1,12 @@
 import { isEscapeKey } from './util.js';
+import { sendData } from './api.js';
+import { showSuccess, showError, isMessageShown } from './messages.js';
 
 const uploadForm = document.querySelector('.img-upload__form');
 const uploadInput = uploadForm.querySelector('.img-upload__input');
 const uploadOverlay = uploadForm.querySelector('.img-upload__overlay');
 const cancelButton = uploadForm.querySelector('.img-upload__cancel');
+const submitButton = uploadForm.querySelector('.img-upload__submit');
 const hashtagsInput = uploadForm.querySelector('.text__hashtags');
 const commentInput = uploadForm.querySelector('.text__description');
 const previewImage = uploadForm.querySelector('.img-upload__preview img');
@@ -25,6 +28,8 @@ const SCALE_STEP = 25;
 const SCALE_MIN = 25;
 const SCALE_MAX = 100;
 const SCALE_DEFAULT = 100;
+
+const FILE_TYPES = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
 
 const DEFAULT_EFFECT = 'none';
 
@@ -69,35 +74,27 @@ const getHashtags = (value) => value.trim().split(/\s+/).filter(Boolean);
 
 const isHashtagValid = (hashtag) => HASHTAG_PATTERN.test(hashtag) && hashtag.length <= HASHTAG_MAX_LENGTH;
 
-const validateHashtags = (value) => {
-  const hashtags = getHashtags(value);
+const validateHashtagsFormat = (value) => getHashtags(value).every(isHashtagValid);
 
-  if (hashtags.length === 0) {
-    return true;
-  }
+const validateHashtagsCount = (value) => getHashtags(value).length <= HASHTAGS_MAX_COUNT;
 
-  if (hashtags.length > HASHTAGS_MAX_COUNT) {
-    return false;
-  }
-
-  const lowercased = hashtags.map((tag) => tag.toLowerCase());
-
-  if (new Set(lowercased).size !== lowercased.length) {
-    return false;
-  }
-
-  return hashtags.every(isHashtagValid);
+const validateHashtagsUniqueness = (value) => {
+  const lowercased = getHashtags(value).map((tag) => tag.toLowerCase());
+  return new Set(lowercased).size === lowercased.length;
 };
 
 const validateComment = (value) => value.length <= COMMENT_MAX_LENGTH;
 
 const pristine = new Pristine(uploadForm, {
   classTo: 'img-upload__field-wrapper',
+  errorClass: 'img-upload__field-wrapper--error',
   errorTextParent: 'img-upload__field-wrapper',
   errorTextClass: 'img-upload__error',
 }, false);
 
-pristine.addValidator(hashtagsInput, validateHashtags, 'Хэш-теги введены неверно: проверьте формат, длину (до 20 символов), количество (до 5) и отсутствие повторов', 1, false);
+pristine.addValidator(hashtagsInput, validateHashtagsFormat, `Введён невалидный хэш-тег: решётка, затем буквы и цифры, не длиннее ${HASHTAG_MAX_LENGTH} символов`, 3, false);
+pristine.addValidator(hashtagsInput, validateHashtagsCount, `Нельзя указать больше ${HASHTAGS_MAX_COUNT} хэш-тегов`, 2, false);
+pristine.addValidator(hashtagsInput, validateHashtagsUniqueness, 'Хэш-теги не должны повторяться', 1, false);
 pristine.addValidator(commentInput, validateComment, `Комментарий не может быть длиннее ${COMMENT_MAX_LENGTH} символов`, 1, false);
 
 // Масштаб изображения
@@ -167,6 +164,11 @@ const onEffectChange = (evt) => {
   setEffect(evt.target.value);
 };
 
+const isImageFile = (file) => {
+  const fileName = file.name.toLowerCase();
+  return FILE_TYPES.some((type) => fileName.endsWith(`.${type}`));
+};
+
 // Подстановка выбранного изображения в превью
 const substituteImage = (file) => {
   if (objectUrl) {
@@ -194,7 +196,7 @@ const resetEditing = () => {
 const isTextFieldFocused = () => document.activeElement === hashtagsInput || document.activeElement === commentInput;
 
 const onDocumentKeydown = (evt) => {
-  if (isEscapeKey(evt) && !isTextFieldFocused()) {
+  if (isEscapeKey(evt) && !isTextFieldFocused() && !isMessageShown()) {
     evt.preventDefault();
     closeUploadForm();
   }
@@ -223,10 +225,42 @@ const openUploadForm = () => {
 };
 
 const onUploadInputChange = () => {
-  if (uploadInput.files.length > 0) {
-    substituteImage(uploadInput.files[0]);
-    openUploadForm();
+  const file = uploadInput.files[0];
+
+  if (!file) {
+    return;
   }
+
+  if (!isImageFile(file)) {
+    uploadInput.value = '';
+    return;
+  }
+
+  substituteImage(file);
+  openUploadForm();
+};
+
+const onFormSubmit = (evt) => {
+  evt.preventDefault();
+
+  if (!pristine.validate()) {
+    return;
+  }
+
+  submitButton.disabled = true;
+
+  sendData(
+    new FormData(uploadForm),
+    () => {
+      submitButton.disabled = false;
+      closeUploadForm();
+      showSuccess();
+    },
+    () => {
+      submitButton.disabled = false;
+      showError();
+    },
+  );
 };
 
 const initUploadForm = () => {
@@ -234,6 +268,7 @@ const initUploadForm = () => {
   scaleSmallerButton.addEventListener('click', onScaleSmallerClick);
   scaleBiggerButton.addEventListener('click', onScaleBiggerClick);
   effectRadios.forEach((radio) => radio.addEventListener('change', onEffectChange));
+  uploadForm.addEventListener('submit', onFormSubmit);
   setScale(SCALE_DEFAULT);
   setEffect(DEFAULT_EFFECT);
 };

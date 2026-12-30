@@ -1,16 +1,17 @@
 import { isEscapeKey } from './util.js';
 
-const COMMENTS_STEP = 5;
-
 const bigPicture = document.querySelector('.big-picture');
 const bigPictureImage = bigPicture.querySelector('.big-picture__img img');
 const likesCount = bigPicture.querySelector('.likes-count');
 const commentsCount = bigPicture.querySelector('.comments-count');
-const commentsShownCount = bigPicture.querySelector('.social__comment-shown-count');
 const commentsList = bigPicture.querySelector('.social__comments');
 const caption = bigPicture.querySelector('.social__caption');
+const commentCountBlock = bigPicture.querySelector('.social__comment-count');
+const commentsShownCount = commentCountBlock.querySelector('.social__comment-shown-count');
 const commentsLoader = bigPicture.querySelector('.comments-loader');
 const closeButton = bigPicture.querySelector('.big-picture__cancel');
+
+const COMMENTS_PER_PAGE = 5;
 
 let currentComments = [];
 let shownCommentsCount = 0;
@@ -34,36 +35,40 @@ const createComment = ({ avatar, name, message }) => {
   return comment;
 };
 
-// Дорисовывает следующую порцию комментариев и обновляет счётчик
-const renderNextComments = () => {
-  const nextComments = currentComments.slice(shownCommentsCount, shownCommentsCount + COMMENTS_STEP);
+const updateCommentsCounter = () => {
+  commentsShownCount.textContent = shownCommentsCount;
+  commentsCount.textContent = currentComments.length;
+  commentsLoader.classList.toggle('hidden', shownCommentsCount >= currentComments.length);
+};
+
+const loadMoreComments = () => {
+  const portion = currentComments.slice(shownCommentsCount, shownCommentsCount + COMMENTS_PER_PAGE);
   const fragment = document.createDocumentFragment();
 
-  nextComments.forEach((comment) => {
+  portion.forEach((comment) => {
     fragment.append(createComment(comment));
   });
 
   commentsList.append(fragment);
-  shownCommentsCount += nextComments.length;
-
-  commentsShownCount.textContent = shownCommentsCount;
-  commentsLoader.classList.toggle('hidden', shownCommentsCount >= currentComments.length);
+  shownCommentsCount += portion.length;
+  updateCommentsCounter();
 };
 
-const renderComments = (comments) => {
-  currentComments = comments;
-  shownCommentsCount = 0;
-  commentsList.replaceChildren();
-  renderNextComments();
+const onCommentsLoaderClick = () => {
+  loadMoreComments();
 };
 
 const fillBigPicture = ({ url, description, likes, comments }) => {
   bigPictureImage.src = url;
   bigPictureImage.alt = description;
   likesCount.textContent = likes;
-  commentsCount.textContent = comments.length;
   caption.textContent = description;
-  renderComments(comments);
+
+  currentComments = comments;
+  shownCommentsCount = 0;
+  commentsList.replaceChildren();
+  commentCountBlock.classList.remove('hidden');
+  loadMoreComments();
 };
 
 const onDocumentKeydown = (evt) => {
@@ -71,10 +76,6 @@ const onDocumentKeydown = (evt) => {
     evt.preventDefault();
     closeBigPicture();
   }
-};
-
-const onCommentsLoaderClick = () => {
-  renderNextComments();
 };
 
 const onCloseButtonClick = () => {
